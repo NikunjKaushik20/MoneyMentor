@@ -18,6 +18,7 @@ COPY . .
 # Next.js telemetry can be disabled during the build
 ENV NEXT_TELEMETRY_DISABLED=1
 
+ARG API_PROXY_TARGET
 RUN npm run build
 
 # Production image, copy all the files and run next
