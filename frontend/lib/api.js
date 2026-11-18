@@ -8,17 +8,29 @@ const API_BASE = process.env.NEXT_PUBLIC_API_URL !== undefined
 
 // ── Helpers ──────────────────────────────────────────────────────────
 
+async function readResponse(res, operation) {
+  if (res.ok) return res.json();
+
+  const error = await res.json().catch(() => null);
+  const detail = error?.detail ?? error?.message ?? error?.error;
+  const message = Array.isArray(detail)
+    ? detail.map(({ loc, msg }) => {
+        const field = loc?.slice(1).join(".");
+        return field ? `${field}: ${msg}` : msg;
+      }).filter(Boolean).join("; ")
+    : detail;
+  throw new Error(typeof message === "string" && message.trim()
+    ? message
+    : `${operation} failed (${res.status})`);
+}
+
 async function _post(path, body) {
   const res = await fetch(`${API_BASE}${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: "Request failed" }));
-    throw new Error(err.detail || `${path} failed (${res.status})`);
-  }
-  return res.json();
+  return readResponse(res, path);
 }
 
 async function _get(path, params = {}) {
@@ -27,11 +39,7 @@ async function _get(path, params = {}) {
   ).toString();
   const url = `${API_BASE}${path}${qs ? `?${qs}` : ""}`;
   const res = await fetch(url);
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: "Request failed" }));
-    throw new Error(err.detail || `${path} failed (${res.status})`);
-  }
-  return res.json();
+  return readResponse(res, path);
 }
 
 // ── Tax ──────────────────────────────────────────────────────────────
@@ -40,11 +48,7 @@ export async function uploadForm16(file) {
   const formData = new FormData();
   formData.append("file", file);
   const res = await fetch(`${API_BASE}/api/upload-form16`, { method: "POST", body: formData });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: "Upload failed" }));
-    throw new Error(err.detail || `Upload failed (${res.status})`);
-  }
-  return res.json();
+  return readResponse(res, "Upload");
 }
 
 export async function analyzeTax(taxProfile, options = {}) {
@@ -69,11 +73,7 @@ export async function uploadCams(file) {
   const formData = new FormData();
   formData.append("file", file);
   const res = await fetch(`${API_BASE}/api/upload-cams`, { method: "POST", body: formData });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: "Upload failed" }));
-    throw new Error(err.detail || `Upload failed (${res.status})`);
-  }
-  return res.json();
+  return readResponse(res, "Upload");
 }
 
 export async function analyzePortfolio(portfolio) {
