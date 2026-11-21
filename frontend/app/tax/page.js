@@ -17,10 +17,19 @@ export default function TaxPage() {
   const router = useRouter();
 
   const handleUpload = async (fileList) => {
-    if (!fileList || fileList.length === 0) return;
+    const file = fileList?.[0];
+    if (!file || loading) return;
+    if (!file.name.toLowerCase().endsWith(".pdf") || file.size < 100) {
+      setError("Choose a valid Form 16 PDF.");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setError("Form 16 PDFs must be 10 MB or smaller.");
+      return;
+    }
     setLoading(true); setError(null);
     try {
-      const res = await uploadForm16(fileList[0]);
+      const res = await uploadForm16(file);
       if (res.success) { setTaxProfile(res.tax_profile); setStep("options"); }
       else setError(res.message || "Upload failed");
     } catch (e) { setError(e.message); }
@@ -90,11 +99,15 @@ export default function TaxPage() {
                       </div>
                       <div className="text-center">
                         <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Drag & drop PDF or <span className="text-[#E4002B] underline underline-offset-2 cursor-pointer">browse files</span></p>
-                        <p className="font-mono text-[8px] mt-1" style={{ color: 'var(--text-faint)' }}>PDF • Max 15MB • Processed in-memory, never stored</p>
+                        <p className="font-mono text-[8px] mt-1" style={{ color: 'var(--text-faint)' }}>PDF • Max 10 MB</p>
                       </div>
                     </>
                   )}
-                  <input type="file" accept="application/pdf" onChange={(e) => handleUpload(e.target.files)}
+                  <input type="file" accept=".pdf,application/pdf" aria-label="Upload Form 16 PDF" disabled={loading}
+                    onChange={(e) => {
+                      handleUpload(e.currentTarget.files);
+                      e.currentTarget.value = "";
+                    }}
                     className="absolute inset-0 opacity-0 cursor-pointer" />
                 </div>
                 {loading && (
@@ -104,7 +117,7 @@ export default function TaxPage() {
               </div>
 
               {error && (
-                <p className="font-mono text-[10px] text-[#E4002B] mt-4 p-3" style={{ border: '1px solid rgba(228,0,43,0.2)', background: 'rgba(228,0,43,0.05)' }}>
+                <p role="alert" className="font-mono text-[10px] text-[#E4002B] mt-4 p-3" style={{ border: '1px solid rgba(228,0,43,0.2)', background: 'rgba(228,0,43,0.05)' }}>
                   ⚠ {error}
                 </p>
               )}
