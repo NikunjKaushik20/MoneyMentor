@@ -20,13 +20,14 @@ router = APIRouter()
 
 
 @router.post("/upload-cams", response_model=CAMSUploadResponse)
-async def upload_cams(file: UploadFile = File(...)):
+def upload_cams(file: UploadFile = File(...)):
     """Upload CAMS/KFintech PDF → parse → return structured portfolio data."""
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Only PDF files accepted.")
 
-    pdf_bytes = await file.read()
-    if len(pdf_bytes) > 15 * 1024 * 1024:
+    max_bytes = 15 * 1024 * 1024
+    pdf_bytes = file.file.read(max_bytes + 1)
+    if len(pdf_bytes) > max_bytes:
         raise HTTPException(status_code=400, detail="File too large (max 15MB).")
     if len(pdf_bytes) < 100:
         raise HTTPException(status_code=400, detail="File appears empty or corrupted.")
