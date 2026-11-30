@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 from pydantic import BaseModel
-from typing import Dict, Any
+from typing import Dict
 from services.ai_analyzer import determine_best_tool
 
 router = APIRouter()
@@ -14,7 +14,7 @@ class OnboardingResponse(BaseModel):
     reasoning: str
 
 @router.post("/onboarding", response_model=OnboardingResponse)
-async def analyze_onboarding(request: OnboardingRequest):
+def analyze_onboarding(request: OnboardingRequest):
     """
     Analyzes the onboarding questionnaire and recommends the best tool.
     """
