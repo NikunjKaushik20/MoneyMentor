@@ -118,9 +118,46 @@ Make it personal, encouraging, and action-oriented. Start with the most impactfu
     )
     return resp.choices[0].message.content.strip()
 
+ONBOARDING_TOOLS = {
+    "/tax": "Tax Wizard",
+    "/portfolio": "Portfolio X-Ray",
+    "/couples": "Couple's Planner",
+    "/health": "Money Health Score",
+    "/fire": "F.I.R.E. Planner",
+    "/afford": "Afford Advisor",
+    "/budget": "AI Budget Planner",
+    "/alerts": "Proactive Alerts",
+}
+
+
+def _onboarding_fallback(answers: dict) -> dict:
+    immediate_paths = {
+        "Fix my taxes and review Form 16": "/tax",
+        "Review my mutual funds for overlap and high expense ratios": "/portfolio",
+        "See if I can afford a big purchase right now": "/afford",
+        "Calculate exactly when I can afford to retire": "/fire",
+    }
+    primary_paths = {
+        "Saving tax and finding deductions": "/tax",
+        "Organizing and optimizing my investments": "/portfolio",
+        "Planning for big events or early retirement": "/fire",
+        "Managing day-to-day money and budgeting": "/budget",
+    }
+    path = immediate_paths.get(answers.get("q3")) or primary_paths.get(answers.get("q1"), "/health")
+    tool = ONBOARDING_TOOLS[path]
+    reasoning = (
+        "Start with a quick check of your savings, debt, and emergency fund."
+        if path == "/health"
+        else f"Your answers point to {tool} as the best place to start."
+    )
+    return {"recommended_path": path, "tool_name": tool, "reasoning": reasoning}
+
+
 def determine_best_tool(answers: dict) -> dict:
-    """Uses LLM to evaluate the onboarding answers and route to the best tool."""
-    client = OpenAI(api_key=settings.OPENAI_API_KEY)
+    """Evaluate the onboarding answers and route to an available tool."""
+    fallback = _onboarding_fallback(answers)
+    if not settings.OPENAI_API_KEY:
+        return fallback
 
     prompt = f"""You are the ET MoneyMentor Onboarding AI.
 The user has answered 3 questions about their financial state:
@@ -128,7 +165,7 @@ The user has answered 3 questions about their financial state:
 2. Current Situation: {answers.get('q2', 'N/A')}
 3. Immediate Need: {answers.get('q3', 'N/A')}
 
-You have 9 tools available:
+You have 8 tools available:
 1. Tax Wizard (path: '/tax') - Saving tax, finding deductions.
 2. Portfolio X-Ray (path: '/portfolio') - Mutual funds/stocks optimization, XIRR.
 3. Couple's Planner (path: '/couples') - Married couples combining finances.
@@ -154,6 +191,7 @@ Return ONLY valid JSON resembling:
 """
 
     try:
+        client = OpenAI(api_key=settings.OPENAI_API_KEY, timeout=10, max_retries=0)
         resp = client.chat.completions.create(
             model=settings.GPT_MODEL,
             messages=[
@@ -175,15 +213,14 @@ Return ONLY valid JSON resembling:
             
         data = json.loads(content)
         
-        # Ensure exact keys to prevent Pydantic ValidationError
+        path = data.get("recommended_path", data.get("path"))
+        reasoning = data.get("reasoning")
+        if path not in ONBOARDING_TOOLS or not isinstance(reasoning, str) or not reasoning.strip():
+            return fallback
         return {
-            "recommended_path": data.get("recommended_path", data.get("path", "/health")),
-            "tool_name": data.get("tool_name", data.get("toolName", data.get("name", "Money Health Score"))),
-            "reasoning": data.get("reasoning", "Let's start your journey with a quick financial health checkup!")
+            "recommended_path": path,
+            "tool_name": ONBOARDING_TOOLS[path],
+            "reasoning": reasoning.strip(),
         }
-    except Exception as e:
-        return {
-            "recommended_path": "/health",
-            "tool_name": "Money Health Score",
-            "reasoning": "Let's start your journey with a quick overall financial health checkup!"
-        }
+    except Exception:
+        return fallback
