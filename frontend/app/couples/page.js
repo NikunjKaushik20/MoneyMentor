@@ -21,6 +21,32 @@ const Field = ({ label, value, onChange }) => (
   </label>
 );
 
+const PartnerPanel = ({ partner, setPartner, label }) => {
+  const set = (k, v) => setPartner({ ...partner, [k]: v });
+  return (
+    <div className="p-6 space-y-1" style={{ border: '1px solid var(--border)' }}>
+      <div className="flex items-center justify-between mb-4">
+        <input type="text" aria-label={`${label} name`} value={partner.name} onChange={(e) => set("name", e.target.value)}
+          className="bg-transparent text-massive text-2xl outline-none border-b border-transparent hover:border-[var(--border)] focus:border-[#E4002B] transition-colors w-full"
+          style={{ color: 'var(--text-primary)' }} />
+        <span className="font-mono text-[9px] ml-2" style={{ color: 'var(--text-faint)' }}>{label}</span>
+      </div>
+      <Field label="Annual Income" value={partner.annual_income} onChange={(v) => set("annual_income", v)} />
+      <Field label="Basic Salary" value={partner.basic_salary} onChange={(v) => set("basic_salary", v)} />
+      <Field label="80C / EPF / ELSS" value={partner.section_80c} onChange={(v) => set("section_80c", v)} />
+      <Field label="80CCD NPS" value={partner.section_80ccd_1b} onChange={(v) => set("section_80ccd_1b", v)} />
+      <Field label="80D Self" value={partner.section_80d_self} onChange={(v) => set("section_80d_self", v)} />
+      <Field label="80D Parents" value={partner.section_80d_parents} onChange={(v) => set("section_80d_parents", v)} />
+      <Field label="HRA Received" value={partner.hra_received} onChange={(v) => set("hra_received", v)} />
+      <Field label="Rent Paid" value={partner.rent_paid} onChange={(v) => set("rent_paid", v)} />
+      <label className="flex items-center justify-between py-2 cursor-pointer" style={{ borderBottom: '1px solid var(--border)' }}>
+        <span className="font-mono text-[10px] tracking-wider uppercase" style={{ color: 'var(--text-muted)' }}>Metro City</span>
+        <input type="checkbox" checked={partner.is_metro} onChange={(e) => set("is_metro", e.target.checked)} className="accent-[#E4002B] w-4 h-4" />
+      </label>
+    </div>
+  );
+};
+
 export default function CouplesPage() {
   const [partnerA, setPartnerA] = useState(defaultPartner("Partner A"));
   const [partnerB, setPartnerB] = useState(defaultPartner("Partner B"));
@@ -52,32 +78,6 @@ export default function CouplesPage() {
     setResult(null);
   };
 
-  const PartnerPanel = ({ partner, setPartner, label }) => {
-    const set = (k, v) => setPartner({ ...partner, [k]: v });
-    return (
-      <div className="p-6 space-y-1" style={{ border: '1px solid var(--border)' }}>
-        <div className="flex items-center justify-between mb-4">
-          <input type="text" value={partner.name} onChange={(e) => set("name", e.target.value)}
-            className="bg-transparent text-massive text-2xl outline-none border-b border-transparent hover:border-[var(--border)] focus:border-[#E4002B] transition-colors w-full"
-            style={{ color: 'var(--text-primary)' }} />
-          <span className="font-mono text-[9px] ml-2" style={{ color: 'var(--text-faint)' }}>{label}</span>
-        </div>
-        <Field label="Annual Income" value={partner.annual_income} onChange={(v) => set("annual_income", v)} />
-        <Field label="Basic Salary" value={partner.basic_salary} onChange={(v) => set("basic_salary", v)} />
-        <Field label="80C / EPF / ELSS" value={partner.section_80c} onChange={(v) => set("section_80c", v)} />
-        <Field label="80CCD NPS" value={partner.section_80ccd_1b} onChange={(v) => set("section_80ccd_1b", v)} />
-        <Field label="80D Self" value={partner.section_80d_self} onChange={(v) => set("section_80d_self", v)} />
-        <Field label="80D Parents" value={partner.section_80d_parents} onChange={(v) => set("section_80d_parents", v)} />
-        <Field label="HRA Received" value={partner.hra_received} onChange={(v) => set("hra_received", v)} />
-        <Field label="Rent Paid" value={partner.rent_paid} onChange={(v) => set("rent_paid", v)} />
-        <label className="flex items-center justify-between py-2 cursor-pointer" style={{ borderBottom: '1px solid var(--border)' }}>
-          <span className="font-mono text-[10px] tracking-wider uppercase" style={{ color: 'var(--text-muted)' }}>Metro City</span>
-          <input type="checkbox" checked={partner.is_metro} onChange={(e) => set("is_metro", e.target.checked)} className="accent-[#E4002B] w-4 h-4" />
-        </label>
-      </div>
-    );
-  };
-
   return (
     <div className="space-y-8">
       <div className="flex items-start justify-between">
@@ -90,8 +90,8 @@ export default function CouplesPage() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <PartnerPanel partner={partnerA} setPartner={setPartnerA} label="P.01" />
-        <PartnerPanel partner={partnerB} setPartner={setPartnerB} label="P.02" />
+        <PartnerPanel partner={partnerA} setPartner={setPartnerA} label="Partner A" />
+        <PartnerPanel partner={partnerB} setPartner={setPartnerB} label="Partner B" />
       </div>
 
       <div className="p-6" style={{ border: '1px solid var(--border)' }}>
