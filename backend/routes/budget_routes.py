@@ -4,7 +4,7 @@ User inputs income & expenses → GPT-4o generates an optimised budget with acti
 """
 
 from fastapi import APIRouter
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, FiniteFloat
 from typing import Optional, List
 import json
 from openai import OpenAI
@@ -14,22 +14,22 @@ router = APIRouter()
 
 
 class BudgetRequest(BaseModel):
-    monthly_income: float = 0
-    rent: float = 0
-    groceries: float = 0
-    utilities: float = 0          # electricity, water, internet, phone
-    emis: float = 0               # existing loan EMIs
-    insurance: float = 0          # health + life premiums per month
-    sip_investments: float = 0    # SIPs and recurring investments
-    transport: float = 0          # fuel, metro, uber
-    dining_out: float = 0         # restaurants, zomato, swiggy
-    shopping: float = 0           # clothes, gadgets, etc.
-    subscriptions: float = 0      # netflix, spotify, gym, etc.
-    education: float = 0          # courses, tuition, books
-    medical: float = 0            # recurring medical expenses
-    other_expenses: float = 0     # anything else
-    dependants: int = 0
-    age: int = 30
+    monthly_income: FiniteFloat = Field(gt=0)
+    rent: FiniteFloat = Field(default=0, ge=0)
+    groceries: FiniteFloat = Field(default=0, ge=0)
+    utilities: FiniteFloat = Field(default=0, ge=0)          # electricity, water, internet, phone
+    emis: FiniteFloat = Field(default=0, ge=0)               # existing loan EMIs
+    insurance: FiniteFloat = Field(default=0, ge=0)          # health + life premiums per month
+    sip_investments: FiniteFloat = Field(default=0, ge=0)    # SIPs and recurring investments
+    transport: FiniteFloat = Field(default=0, ge=0)          # fuel, metro, uber
+    dining_out: FiniteFloat = Field(default=0, ge=0)         # restaurants, zomato, swiggy
+    shopping: FiniteFloat = Field(default=0, ge=0)           # clothes, gadgets, etc.
+    subscriptions: FiniteFloat = Field(default=0, ge=0)      # netflix, spotify, gym, etc.
+    education: FiniteFloat = Field(default=0, ge=0)          # courses, tuition, books
+    medical: FiniteFloat = Field(default=0, ge=0)            # recurring medical expenses
+    other_expenses: FiniteFloat = Field(default=0, ge=0)     # anything else
+    dependants: int = Field(default=0, ge=0)
+    age: int = Field(default=30, ge=0)
     financial_goal: str = ""      # e.g. "Buy a house in 3 years"
 
 
@@ -181,9 +181,6 @@ Return ONLY a JSON object:
 
 @router.post("/budget-plan")
 async def budget_plan(req: BudgetRequest):
-    if req.monthly_income <= 0:
-        return {"error": "Monthly income must be greater than 0"}
-
     math = _build_budget_math(req)
     ai_plan = _generate_ai_plan(req, math)
 

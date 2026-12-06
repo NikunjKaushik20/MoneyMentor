@@ -5,6 +5,20 @@ import { getBudgetPlan } from "../../lib/api";
 
 const fmt = (n) => "₹" + Math.round(n || 0).toLocaleString("en-IN");
 
+const Field = ({ label, field, form, set, placeholder = "0", suffix = "₹", type = "number" }) => (
+  <label className="flex items-center justify-between py-2 group" style={{ borderBottom: '1px solid var(--border)' }}>
+    <span className="font-mono text-[10px] tracking-wider uppercase transition-colors" style={{ color: 'var(--text-muted)' }}>{label}</span>
+    <div className="flex items-center gap-1">
+      <input type={type} placeholder={placeholder}
+        required={field === "monthly_income"}
+        min={type === "number" ? (field === "monthly_income" ? 1 : 0) : undefined}
+        step={type === "number" && field !== "age" && field !== "dependants" ? "any" : undefined} value={form[field] || ""} onChange={(e) => set(field, e.target.value)}
+        className={`input-terminal text-right ${type === 'text' ? 'w-48' : 'w-24'}`} />
+      {suffix && <span className="font-mono text-[8px]" style={{ color: 'var(--text-faint)' }}>{suffix}</span>}
+    </div>
+  </label>
+);
+
 export default function BudgetPage() {
   const [form, setForm] = useState({
     monthly_income: "", rent: "", groceries: "", utilities: "",
@@ -19,7 +33,7 @@ export default function BudgetPage() {
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
   const handleSubmit = async (e) => {
-    e.preventDefault(); setLoading(true); setError(null);
+    e.preventDefault(); setLoading(true); setError(null); setResult(null);
     try {
       const payload = {};
       Object.entries(form).forEach(([k, v]) => {
@@ -42,17 +56,6 @@ export default function BudgetPage() {
     setResult(null);
   };
 
-  const Field = ({ label, field, placeholder = "0", suffix = "₹", type = "number" }) => (
-    <label className="flex items-center justify-between py-2 group" style={{ borderBottom: '1px solid var(--border)' }}>
-      <span className="font-mono text-[10px] tracking-wider uppercase transition-colors" style={{ color: 'var(--text-muted)' }}>{label}</span>
-      <div className="flex items-center gap-1">
-        <input type={type} placeholder={placeholder} value={form[field] || ""} onChange={(e) => set(field, e.target.value)}
-          className={`input-terminal text-right ${type === 'text' ? 'w-48' : 'w-24'}`} />
-        {suffix && <span className="font-mono text-[8px]" style={{ color: 'var(--text-faint)' }}>{suffix}</span>}
-      </div>
-    </label>
-  );
-
   return (
     <div className="space-y-8">
       <div className="flex items-start justify-between">
@@ -71,24 +74,24 @@ export default function BudgetPage() {
           <div className="p-6" style={{ border: '1px solid var(--border)' }}>
             <p className="font-mono text-[10px] text-[#E4002B] tracking-wider mb-4">Core Info</p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8">
-              <Field label="Monthly In-Hand Income" field="monthly_income" placeholder="100000" />
-              <Field label="Financial Goal" field="financial_goal" placeholder="e.g. Save for a house" type="text" suffix="" />
-              <Field label="Age" field="age" placeholder="30" suffix="" />
-              <Field label="Dependants" field="dependants" placeholder="0" suffix="" />
+              <Field form={form} set={set} label="Monthly In-Hand Income" field="monthly_income" placeholder="100000" />
+              <Field form={form} set={set} label="Financial Goal" field="financial_goal" placeholder="e.g. Save for a house" type="text" suffix="" />
+              <Field form={form} set={set} label="Age" field="age" placeholder="30" suffix="" />
+              <Field form={form} set={set} label="Dependants" field="dependants" placeholder="0" suffix="" />
             </div>
           </div>
 
           <div className="p-6" style={{ border: '1px solid var(--border)' }}>
             <p className="font-mono text-[10px] tracking-wider uppercase mb-4" style={{ color: 'var(--text-muted)' }}>Fixed Needs</p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8">
-              <Field label="Rent / Maintenance" field="rent" placeholder="20000" />
-              <Field label="Groceries & Household" field="groceries" placeholder="10000" />
-              <Field label="Utilities (Electricity, WiFi)" field="utilities" placeholder="3000" />
-              <Field label="Loan EMIs" field="emis" placeholder="5000" />
-              <Field label="Insurance Premiums" field="insurance" placeholder="2000" />
-              <Field label="Medical / Pharmacy" field="medical" placeholder="1000" />
-              <Field label="Transport (Fuel, Metro)" field="transport" placeholder="4000" />
-              <Field label="Education / Tuition" field="education" placeholder="0" />
+              <Field form={form} set={set} label="Rent / Maintenance" field="rent" placeholder="20000" />
+              <Field form={form} set={set} label="Groceries & Household" field="groceries" placeholder="10000" />
+              <Field form={form} set={set} label="Utilities (Electricity, WiFi)" field="utilities" placeholder="3000" />
+              <Field form={form} set={set} label="Loan EMIs" field="emis" placeholder="5000" />
+              <Field form={form} set={set} label="Insurance Premiums" field="insurance" placeholder="2000" />
+              <Field form={form} set={set} label="Medical / Pharmacy" field="medical" placeholder="1000" />
+              <Field form={form} set={set} label="Transport (Fuel, Metro)" field="transport" placeholder="4000" />
+              <Field form={form} set={set} label="Education / Tuition" field="education" placeholder="0" />
             </div>
           </div>
 
@@ -96,22 +99,22 @@ export default function BudgetPage() {
             <div className="p-6 flex flex-col" style={{ border: '1px solid var(--border)' }}>
               <p className="font-mono text-[10px] tracking-wider uppercase mb-4" style={{ color: 'var(--text-muted)' }}>Discretionary (Wants)</p>
               <div className="space-y-1 flex-1">
-                <Field label="Dining Out / Zomato" field="dining_out" placeholder="5000" />
-                <Field label="Shopping / Gadgets" field="shopping" placeholder="4000" />
-                <Field label="Subscriptions (Netflix, Gym)" field="subscriptions" placeholder="1500" />
-                <Field label="Other Expenses" field="other_expenses" placeholder="2000" />
+                <Field form={form} set={set} label="Dining Out / Zomato" field="dining_out" placeholder="5000" />
+                <Field form={form} set={set} label="Shopping / Gadgets" field="shopping" placeholder="4000" />
+                <Field form={form} set={set} label="Subscriptions (Netflix, Gym)" field="subscriptions" placeholder="1500" />
+                <Field form={form} set={set} label="Other Expenses" field="other_expenses" placeholder="2000" />
               </div>
             </div>
             
             <div className="p-6 flex flex-col" style={{ border: '1px solid var(--border)' }}>
                <p className="font-mono text-[10px] tracking-wider uppercase mb-4" style={{ color: 'var(--text-muted)' }}>Current Savings</p>
                <div className="space-y-1">
-                 <Field label="Monthly SIPs / RD" field="sip_investments" placeholder="10000" />
+                 <Field form={form} set={set} label="Monthly SIPs / RD" field="sip_investments" placeholder="10000" />
                </div>
             </div>
           </div>
 
-          {error && <p className="font-mono text-[10px] text-[#E4002B]">⚠ {error}</p>}
+          {error && <p role="alert" className="font-mono text-[10px] text-[#E4002B]">⚠ {error}</p>}
           <button type="submit" disabled={loading} className="btn-primary w-full text-center disabled:opacity-50">
             {loading ? "Optimising Budget..." : "Fix My Budget →"}
           </button>
