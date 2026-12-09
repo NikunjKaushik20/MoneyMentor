@@ -124,7 +124,9 @@ export default function BudgetPage() {
           
           <div className="flex flex-col md:flex-row gap-6">
              <div className="flex-1 p-8 border-2 border-current/20 relative">
-               <div className="absolute top-4 right-4 text-massive text-6xl opacity-20">{result.ai_plan.health_grade}</div>
+               {result.ai_plan.health_grade && (
+                 <div className="absolute top-4 right-4 text-massive text-6xl opacity-20">{result.ai_plan.health_grade}</div>
+               )}
                <p className="font-mono text-[9px] tracking-wider mb-2" style={{ color: 'var(--text-faint)' }}>AI BUDGET SUMMARY</p>
                <p className="text-sm mt-3 leading-relaxed" style={{ color: 'var(--text-primary)' }}>{result.ai_plan.summary}</p>
              </div>

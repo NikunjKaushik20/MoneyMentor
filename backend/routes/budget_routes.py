@@ -91,21 +91,33 @@ def _build_budget_math(req: BudgetRequest) -> dict:
     }
 
 
-def _generate_ai_plan(req: BudgetRequest, math: dict) -> dict:
-    """Use GPT-4o to generate personalised budget advice."""
-    if not settings.OPENAI_API_KEY:
-        return {
-            "optimised_budget": {},
-            "quick_wins": [
-                {"action": "Set up auto-SIP", "monthly_saving": round(req.monthly_income * 0.05), "difficulty": "easy"},
-                {"action": "Cut dining out by 30%", "monthly_saving": round(req.dining_out * 0.3), "difficulty": "easy"},
-                {"action": "Review subscriptions", "monthly_saving": round(req.subscriptions * 0.5), "difficulty": "easy"},
-            ],
-            "summary": f"You're spending {math['current_split']['needs_pct']}% on needs, {math['current_split']['wants_pct']}% on wants, and saving {math['current_split']['savings_pct']}%. Target the 50/30/20 split for financial health.",
-            "health_grade": "B",
-        }
+def _budget_fallback(req: BudgetRequest, math: dict) -> dict:
+    """Build suggestions from the expenses the user entered."""
+    split = math["current_split"]
+    opportunities = [
+        ("Cut dining out by 30%", round(req.dining_out * 0.30)),
+        ("Reduce shopping by 20%", round(req.shopping * 0.20)),
+        ("Review subscriptions for a 50% cut", round(req.subscriptions * 0.50)),
+    ]
+    return {
+        "optimised_budget": {},
+        "quick_wins": [
+            {"action": action, "monthly_saving": saving, "difficulty": "easy"}
+            for action, saving in opportunities
+            if saving > 0
+        ],
+        "summary": (
+            f"Needs account for {split['needs_pct']}% of your income, wants account for "
+            f"{split['wants_pct']}%, and recurring investments account for {split['savings_pct']}%. "
+            "Compare your spending with the 50/30/20 targets below."
+        ),
+    }
 
-    client = OpenAI(api_key=settings.OPENAI_API_KEY)
+
+def _generate_ai_plan(req: BudgetRequest, math: dict) -> dict:
+    """Use GPT-4o to generate personalised budget advice when available."""
+    if not settings.OPENAI_API_KEY:
+        return _budget_fallback(req, math)
 
     context = {
         "monthly_income": req.monthly_income,
@@ -160,6 +172,7 @@ Return ONLY a JSON object:
 }}"""
 
     try:
+        client = OpenAI(api_key=settings.OPENAI_API_KEY, timeout=15, max_retries=0)
         resp = client.chat.completions.create(
             model=settings.GPT_MODEL,
             messages=[
@@ -169,18 +182,16 @@ Return ONLY a JSON object:
             temperature=0.3,
             response_format={"type": "json_object"},
         )
-        return json.loads(resp.choices[0].message.content)
-    except Exception as e:
-        return {
-            "optimised_budget": {},
-            "quick_wins": [],
-            "summary": f"Could not generate AI plan: {str(e)}",
-            "health_grade": "?",
-        }
+        plan = json.loads(resp.choices[0].message.content)
+        if isinstance(plan, dict) and isinstance(plan.get("summary"), str) and plan["summary"].strip():
+            return plan
+    except Exception:
+        pass
+    return _budget_fallback(req, math)
 
 
 @router.post("/budget-plan")
-async def budget_plan(req: BudgetRequest):
+def budget_plan(req: BudgetRequest):
     math = _build_budget_math(req)
     ai_plan = _generate_ai_plan(req, math)
 
