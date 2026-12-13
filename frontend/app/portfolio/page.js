@@ -13,7 +13,15 @@ export default function PortfolioPage() {
   const [dragOver, setDragOver] = useState(false);
 
   const handleFile = async (file) => {
-    if (!file || !file.name.endsWith(".pdf")) { setError("Upload a PDF."); return; }
+    if (!file || loading) return;
+    if (!file.name.toLowerCase().endsWith(".pdf") || file.size < 100) {
+      setError("Choose a valid statement PDF.");
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      setError("Statement PDFs must be 15 MB or smaller.");
+      return;
+    }
     setLoading(true); setError(null); setStep("analyzing");
     try {
       const res = await uploadCams(file);
@@ -42,12 +50,16 @@ export default function PortfolioPage() {
                 background: dragOver ? 'rgba(228,0,43,0.03)' : 'transparent',
               }}>
               <p className="text-massive text-2xl mb-4" style={{ color: 'var(--text-faint)' }}>CAMS / KFintech</p>
-              <p className="font-mono text-[10px] mb-6" style={{ color: 'var(--text-muted)' }}>Drag statement PDF or click to browse</p>
-              <label className="btn-primary cursor-pointer inline-block">
+              <p className="font-mono text-[10px] mb-6" style={{ color: 'var(--text-muted)' }}>Drag a statement PDF up to 15 MB or browse for a file</p>
+              <label className="btn-primary cursor-pointer inline-block focus-within:ring-2 focus-within:ring-offset-2">
                 Browse File
-                <input type="file" accept=".pdf" className="hidden" onChange={(e) => handleFile(e.target.files[0])} />
+                <input type="file" accept=".pdf,application/pdf" className="sr-only" aria-label="Browse for a portfolio statement PDF"
+                  onChange={(e) => {
+                    handleFile(e.currentTarget.files[0]);
+                    e.currentTarget.value = "";
+                  }} />
               </label>
-              {error && <p className="font-mono text-[10px] text-[#E4002B] mt-4">⚠ {error}</p>}
+              {error && <p role="alert" className="font-mono text-[10px] text-[#E4002B] mt-4">⚠ {error}</p>}
             </div>
           </motion.div>
         )}

@@ -1,6 +1,7 @@
 """API routes for MoneyMentor — Form 16 upload and tax analysis."""
 
 from fastapi import APIRouter, UploadFile, File, HTTPException
+from config.settings import settings
 from core.schemas import (
     TaxProfile, TaxAnalysisResult, UploadResponse,
     AnalysisRequest, ErrorResponse,
@@ -13,16 +14,17 @@ router = APIRouter()
 
 
 @router.post("/upload-form16", response_model=UploadResponse)
-async def upload_form16(file: UploadFile = File(...)):
+def upload_form16(file: UploadFile = File(...)):
     """
     Upload a Form 16 PDF → parse → return structured tax profile.
     """
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Only PDF files are accepted.")
 
-    pdf_bytes = await file.read()
-    if len(pdf_bytes) > 10 * 1024 * 1024:
-        raise HTTPException(status_code=400, detail="File too large. Max 10MB.")
+    max_bytes = settings.MAX_PDF_SIZE_MB * 1024 * 1024
+    pdf_bytes = file.file.read(max_bytes + 1)
+    if len(pdf_bytes) > max_bytes:
+        raise HTTPException(status_code=400, detail=f"File too large. Max {settings.MAX_PDF_SIZE_MB} MB.")
     if len(pdf_bytes) < 100:
         raise HTTPException(status_code=400, detail="File appears to be empty or corrupted.")
 

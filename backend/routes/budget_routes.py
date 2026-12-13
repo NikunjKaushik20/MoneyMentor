@@ -4,7 +4,7 @@ User inputs income & expenses → GPT-4o generates an optimised budget with acti
 """
 
 from fastapi import APIRouter
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, FiniteFloat
 from typing import Optional, List
 import json
 from openai import OpenAI
@@ -14,22 +14,22 @@ router = APIRouter()
 
 
 class BudgetRequest(BaseModel):
-    monthly_income: float = 0
-    rent: float = 0
-    groceries: float = 0
-    utilities: float = 0          # electricity, water, internet, phone
-    emis: float = 0               # existing loan EMIs
-    insurance: float = 0          # health + life premiums per month
-    sip_investments: float = 0    # SIPs and recurring investments
-    transport: float = 0          # fuel, metro, uber
-    dining_out: float = 0         # restaurants, zomato, swiggy
-    shopping: float = 0           # clothes, gadgets, etc.
-    subscriptions: float = 0      # netflix, spotify, gym, etc.
-    education: float = 0          # courses, tuition, books
-    medical: float = 0            # recurring medical expenses
-    other_expenses: float = 0     # anything else
-    dependants: int = 0
-    age: int = 30
+    monthly_income: FiniteFloat = Field(gt=0)
+    rent: FiniteFloat = Field(default=0, ge=0)
+    groceries: FiniteFloat = Field(default=0, ge=0)
+    utilities: FiniteFloat = Field(default=0, ge=0)          # electricity, water, internet, phone
+    emis: FiniteFloat = Field(default=0, ge=0)               # existing loan EMIs
+    insurance: FiniteFloat = Field(default=0, ge=0)          # health + life premiums per month
+    sip_investments: FiniteFloat = Field(default=0, ge=0)    # SIPs and recurring investments
+    transport: FiniteFloat = Field(default=0, ge=0)          # fuel, metro, uber
+    dining_out: FiniteFloat = Field(default=0, ge=0)         # restaurants, zomato, swiggy
+    shopping: FiniteFloat = Field(default=0, ge=0)           # clothes, gadgets, etc.
+    subscriptions: FiniteFloat = Field(default=0, ge=0)      # netflix, spotify, gym, etc.
+    education: FiniteFloat = Field(default=0, ge=0)          # courses, tuition, books
+    medical: FiniteFloat = Field(default=0, ge=0)            # recurring medical expenses
+    other_expenses: FiniteFloat = Field(default=0, ge=0)     # anything else
+    dependants: int = Field(default=0, ge=0)
+    age: int = Field(default=30, ge=0)
     financial_goal: str = ""      # e.g. "Buy a house in 3 years"
 
 
@@ -91,21 +91,33 @@ def _build_budget_math(req: BudgetRequest) -> dict:
     }
 
 
-def _generate_ai_plan(req: BudgetRequest, math: dict) -> dict:
-    """Use GPT-4o to generate personalised budget advice."""
-    if not settings.OPENAI_API_KEY:
-        return {
-            "optimised_budget": {},
-            "quick_wins": [
-                {"action": "Set up auto-SIP", "monthly_saving": round(req.monthly_income * 0.05), "difficulty": "easy"},
-                {"action": "Cut dining out by 30%", "monthly_saving": round(req.dining_out * 0.3), "difficulty": "easy"},
-                {"action": "Review subscriptions", "monthly_saving": round(req.subscriptions * 0.5), "difficulty": "easy"},
-            ],
-            "summary": f"You're spending {math['current_split']['needs_pct']}% on needs, {math['current_split']['wants_pct']}% on wants, and saving {math['current_split']['savings_pct']}%. Target the 50/30/20 split for financial health.",
-            "health_grade": "B",
-        }
+def _budget_fallback(req: BudgetRequest, math: dict) -> dict:
+    """Build suggestions from the expenses the user entered."""
+    split = math["current_split"]
+    opportunities = [
+        ("Cut dining out by 30%", round(req.dining_out * 0.30)),
+        ("Reduce shopping by 20%", round(req.shopping * 0.20)),
+        ("Review subscriptions for a 50% cut", round(req.subscriptions * 0.50)),
+    ]
+    return {
+        "optimised_budget": {},
+        "quick_wins": [
+            {"action": action, "monthly_saving": saving, "difficulty": "easy"}
+            for action, saving in opportunities
+            if saving > 0
+        ],
+        "summary": (
+            f"Needs account for {split['needs_pct']}% of your income, wants account for "
+            f"{split['wants_pct']}%, and recurring investments account for {split['savings_pct']}%. "
+            "Compare your spending with the 50/30/20 targets below."
+        ),
+    }
 
-    client = OpenAI(api_key=settings.OPENAI_API_KEY)
+
+def _generate_ai_plan(req: BudgetRequest, math: dict) -> dict:
+    """Use GPT-4o to generate personalised budget advice when available."""
+    if not settings.OPENAI_API_KEY:
+        return _budget_fallback(req, math)
 
     context = {
         "monthly_income": req.monthly_income,
@@ -160,6 +172,7 @@ Return ONLY a JSON object:
 }}"""
 
     try:
+        client = OpenAI(api_key=settings.OPENAI_API_KEY, timeout=15, max_retries=0)
         resp = client.chat.completions.create(
             model=settings.GPT_MODEL,
             messages=[
@@ -169,21 +182,16 @@ Return ONLY a JSON object:
             temperature=0.3,
             response_format={"type": "json_object"},
         )
-        return json.loads(resp.choices[0].message.content)
-    except Exception as e:
-        return {
-            "optimised_budget": {},
-            "quick_wins": [],
-            "summary": f"Could not generate AI plan: {str(e)}",
-            "health_grade": "?",
-        }
+        plan = json.loads(resp.choices[0].message.content)
+        if isinstance(plan, dict) and isinstance(plan.get("summary"), str) and plan["summary"].strip():
+            return plan
+    except Exception:
+        pass
+    return _budget_fallback(req, math)
 
 
 @router.post("/budget-plan")
-async def budget_plan(req: BudgetRequest):
-    if req.monthly_income <= 0:
-        return {"error": "Monthly income must be greater than 0"}
-
+def budget_plan(req: BudgetRequest):
     math = _build_budget_math(req)
     ai_plan = _generate_ai_plan(req, math)
 
